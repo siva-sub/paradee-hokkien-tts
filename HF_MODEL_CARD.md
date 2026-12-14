@@ -147,12 +147,64 @@ Input vocabulary: 178 Kokoro tokens + 13 added gap-id tokens
 | `pytorch/text_side_hkmv3.pt`, `vhead_hkmv3.pt` | | multi-voice student halves |
 | `config_hokkien.json` | | 178 + 13 vocab |
 | `hokkien_g2p.py` + `lexicon/` | 17 KB + 10 MB | Hanzi→POJ→IPA+tone G2P + MoE Minnan dictionary |
+| `teacher/hk_ref/` | 328 MB | **Kokoro-Hokkien teacher** (KModel weights + voicepack + config) |
+| `teacher/hk_design_f/`, `teacher/hk_design_m/` | 328 MB each | design-voice teachers |
+| `teacher_checkpoints/` | 2.8–4.5 GB per voice | kikiri Stage-1 + Stage-2 checkpoints (resume / re-extract) |
+| `student_checkpoints/single/`, `student_checkpoints/mv3/` | ~575 MB | Paradee full stage checkpoints (optimizer state included) |
+| `corpus/` | 3 MB | training texts + manifests (id, text, IPA, voice, seconds) |
+| `RECIPE.md`, `HOKKIEN_LEARNINGS.md`, `HOKKIEN_PLAN.md` | | reusable training recipe + post-mortems + plan |
 
 Voices in the multi-voice export: `0 = hk_ref` (native Singapore Hokkien
 reference speaker from the MERaLiON repo), `1 = hk_design_f` (female, young
 adult), `2 = hk_design_m` (male, young adult).
 
+## Kokoro-Hokkien teacher + checkpoints (for reuse)
+
+Everything needed to resume, re-extract, re-render or re-distill — not just the final ONNX:
+
+- **Teacher models** (deployable `KModel` weights + `(510,1,256)` voicepack + config):
+  [`teacher/hk_ref/`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/teacher/hk_ref/), [`teacher/hk_design_f/`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/teacher/hk_design_f/),
+  [`teacher/hk_design_m/`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/teacher/hk_design_m/). See [`teacher/README.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/teacher/README.md)
+  for the loading snippet (gap-token rows, parametrized-conv remap, tone-first IPA).
+- **Teacher checkpoints** (kikiri StyleTTS2, resume or re-extract voicepacks):
+  `teacher_checkpoints/hk_ref/{first_stage.pth, epoch_2nd_00002.pth, config_tamil_hokkien.yml, train.log, tensorboard/}`
+  and `teacher_checkpoints/hk_design_{f,m}/{first_stage.pth, epoch_2nd_00002.pth, config_hk_design.yml, train.log, tensorboard/}`.
+  `first_stage.pth` = last Stage-1 (style encoder source); `epoch_2nd_00002.pth` = final
+  pre-joint Stage-2 (chosen because the joint epoch-4 OOMs on 22 GB).
+- **Student full checkpoints** (Paradee stages with optimizer state):
+  `student_checkpoints/single/{text_s+mlp_hk, dec_A_hk, dec_A_hk_gan10, dec_A_hk_gan3, vh2_hk_full, vh2_hk_fullgan}/last.pt`
+  and `student_checkpoints/mv3/{text_s+mlp_hkmv3, vh2_hkmv3_full, vh2_hkmv3_fullgan}/last.pt`.
+- **Training recipe:** [`RECIPE.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/RECIPE.md) — exact Modal stages, data layout,
+  configs, hyperparameters, gates, and a porting checklist. It links
+  [`HOKKIEN_LEARNINGS.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/HOKKIEN_LEARNINGS.md) (post-mortems: tone-token placement,
+  zh-init rows, weight-key remap, NaN guards, patch-ordering, ASR-judge noise, G2P limits)
+  and [`HOKKIEN_PLAN.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/HOKKIEN_PLAN.md) (phonology space + execution log).
+- **Corpus prompts:** [`corpus/corpus_texts.jsonl`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/corpus/corpus_texts.jsonl) (8,349 train
+  texts), [`corpus/bench_texts.jsonl`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/corpus/bench_texts.jsonl) (eval-25 + held-100),
+  [`corpus/corpus_manifest.jsonl`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/corpus/corpus_manifest.jsonl) (id, text, IPA, voice,
+  seconds, split). Audio is OmniVoice-generated; regenerate with the recipe or request it.
+
+### Known limitations
+
+- **G2P notation** (published weights are training-consistent; do not change the
+  tokenizer without retraining): `C+ng` syllabic rhymes (`sng`, `thng`, `pn̄g`, `mn̂g`, …)
+  are tokenized as `n g` instead of `ŋ` (2.9% of syllables, 41/125 bench sentences) and
+  palatal `-ing` syllables (`tsîng`, `tshing`) skip the SG `ing→eng` shift (0.35%).
+  The model still reaches 0.20 held-100 CER on sentences containing them (e.g. 飯
+  `pn̄g` decodes correctly), so this is a notation defect the model absorbs, not a
+  pronunciation collapse. Fix the parser as described in
+  [`HOKKIEN_LEARNINGS.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/HOKKIEN_LEARNINGS.md) §1.4 before any retrain.
+- Tone contours are learned but smoother than idealized citation tones; tone
+  minimal-pair ASR on 1–2-syllable clips is too noisy to be a gate (use F0
+  dispersion, see learnings).
+- `hk_design_f` has F0 close to `hk_ref` (250 vs 253 Hz) — different timbre/reading,
+  not pitch; `hk_design_m` is clearly distinct (170 Hz).
+- eval-25 is harder for our student than held-100 (0.3727 vs 0.1997); do not
+  compare eval-25 to the OmniVoice card's 0.31 without the same subset/judge.
+
 ## How it was built
+
+Full executable recipe: [`RECIPE.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/RECIPE.md); post-mortems: [`HOKKIEN_LEARNINGS.md`](https://huggingface.co/sivasub987/paradee-hokkien-tts/blob/main/HOKKIEN_LEARNINGS.md).
 
 1. **Teacher (OmniVoice):** MERaLiON-OmniVoice-Hokkien-TTS, cloned native
    reference voice (7.6 s) and voice-design speakers; 8,349 Hanzi sentences
@@ -170,9 +222,11 @@ adult), `2 = hk_design_m` (male, young adult).
 
 ## Licence and attribution
 
-**Model weights: CC BY-NC 4.0 (non-commercial).** They are a derivative of
-outputs of *MERaLiON-OmniVoice-Hokkien-TTS*, which is built on OmniVoice
-(CC-BY-NC base weights). Research / non-commercial use only. For commercial
+**Model weights (student, teacher, checkpoints): CC BY-NC 4.0 (non-commercial).**
+They are a derivative of outputs of *MERaLiON-OmniVoice-Hokkien-TTS*, which is built
+on OmniVoice (CC-BY-NC base weights). Research / non-commercial use only. Code
+(`inference.py`, `hokkien_g2p.py`, `modal_app.py`, scripts) Apache-2.0; lexicon data
+CC BY-SA 4.0. For commercial
 use, contact the upstream rights holders or rebuild the teacher from
 appropriately licensed Hokkien speech.
 
