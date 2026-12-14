@@ -297,17 +297,30 @@ teacher + minimal-pair gate, §6).
   Tamil teacher (student CER 0.93 → decoded random words). Fixed with a marker comment
   in the HK patcher + forced regen; the first garbled decoder chain was deleted and
   retrained (DTW 0.474 → 0.387). Also fixed bench id path: spaces are real tokens (id 16).
-- **G6 multi-voice (in progress):** design voices validated in G0 (CER 0.11–0.22):
+- **G6 multi-voice (done):** design voices validated in G0 (CER 0.11–0.22):
   `hk_design_f` ("female, young adult", 2,500 sents, 2.01 h), `hk_design_m`
-  ("male, young adult", 2,500 sents, 2.04 h). Per-voice kikiri teachers (2+3 ep,
-  2,375 train / 125 val; check renders 3.30 s / 2.83 s; F0 probe 261 Hz vs 153 Hz
-  → distinct genders). Per-voice dumps (13 shards, 2.22/2.25 h) → regen with own
-  teacher via `HK_TEACHER_*` env → normalize → 68-shard MV set (42 ref + 13 + 13).
-  Style tables expanded 1→3 (`(1,32)→(3,32)`, `(1,16)→(3,16)`); MV3 text 8k
-  (dur_mae 0.0118, f0_rmse 8.8 Hz, DTW 0.407); vhead 30k + vhead_gan 10k running
-  → export `paradee_hk1.4mv3` with voices `hk_ref,hk_design_f,hk_design_m`.
-  Comparison bench (125 sents, MERaLiON ASR): OmniVoice clone overall 0.2174,
-  our single-voice student 0.2343, Kokoro teacher 0.4303.
+  ("male, young adult", 2,500 sents, 2.04 h). Per-voice kikiri teachers
+  (2+3 ep, 2,375 train / 125 val; check renders 3.30 s / 2.83 s; F0 probe
+  261 Hz vs 153 Hz → distinct genders). Per-voice dumps (13 shards,
+  2.22/2.25 h) → regen with own teacher via `HK_TEACHER_*` env → normalize
+  → 68-shard MV set (42 ref + 13 + 13). Style tables expanded 1→3
+  (`(1,32)→(3,32)`, `(1,16)→(3,16)`); MV3 text 8k (dur_mae 0.0118,
+  f0_rmse 8.8 Hz, DTW 0.407); vhead 30k (0.4515) + vhead_gan 10k (0.4466).
+  Export `paradee_hk1.4mv3` int8 8.49 MB + fp32 34.8 MB with `voice` input.
+  **MV3 bench (same 125 sents, MERaLiON-3-3B-ASR):** `hk_ref` 0.3630/0.1867/
+  **0.2220**; `hk_design_m` 0.3890/0.2030/**0.2402**; `hk_design_f`
+  0.4821/0.2330/**0.2828**. Probes: ref 253 Hz, design_f 250 Hz, design_m
+  170 Hz (male distinct; design female differs in timbre/reading).
+  MV training slightly improves the reference voice over single-voice
+  (0.222 vs 0.234 overall).
+- **G7 publish (done 15 Dec 2026):**
+  - HF: https://huggingface.co/sivasub987/paradee-hokkien-tts (42 files,
+    163 MB; CC BY-NC 4.0 weights + attribution NOTICE; 11/11 audio embed URLs
+    verified HTTP 200).
+  - GitHub: https://github.com/siva-sub/paradee-hokkien-tts (code, docs,
+    bench, samples, HF model card; weights on HF only).
+  - Bench chart: `comparison/bench_hokkien.png` + `comparison_hokkien/`.
+  - Authorship: Sivasubramanian Ramanathan.
 
 ## 6. Paradee port (student)
 
