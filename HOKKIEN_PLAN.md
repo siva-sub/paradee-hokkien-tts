@@ -313,6 +313,20 @@ teacher + minimal-pair gate, §6).
   170 Hz (male distinct; design female differs in timbre/reading).
   MV training slightly improves the reference voice over single-voice
   (0.222 vs 0.234 overall).
+- **G7b teacher + checkpoints + recipe publishing (done 15 Dec 2026):**
+  HF repo now 94 files / 10.01 GB: `teacher/{hk_ref,hk_design_f,hk_design_m}/`
+  (KModel kmodel 327 MB + voicepack + config + check), `teacher_checkpoints/`
+  (kikiri `first_stage.pth` 1.72 GB + `epoch_2nd_00002.pth` 1.04 GB + config +
+  train.log per voice), `student_checkpoints/{single,mv3}/` (Paradee `last.pt`
+  with optimizer state + logs), `corpus/` (8,349 train texts, 125 bench,
+  13,349-row manifest with IPA/voice/seconds), `RECIPE.md`,
+  `HOKKIEN_LEARNINGS.md`, `HOKKIEN_PLAN.md`, `teacher/README.md`,
+  checkpoint READMEs. GitHub repo updated with RECIPE + LEARNINGS + corpus +
+  links; all 21 HF links and GH local links verified.
+  Discovered during this pass (documented, not retrained): G2P emits `n g` for
+  `C+ng` syllabic rhymes (2.9% corpus, 41/125 bench sents) instead of `ŋ`, and
+  palatal `-ing` skips SG shift (0.35%); model absorbs it acoustically (held-100
+  CER 0.20 unchanged); fix described in HOKKIEN_LEARNINGS §1.4 for future retrain.
 - **G7 publish (done 15 Dec 2026):**
   - HF: https://huggingface.co/sivasub987/paradee-hokkien-tts (42 files,
     163 MB; CC BY-NC 4.0 weights + attribution NOTICE; 11/11 audio embed URLs
